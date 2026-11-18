@@ -1,101 +1,52 @@
 
 import cdsapi
-import os
-import calendar
-import time
+import xarray as xr
+import pandas as pd
 from pathlib import Path
+import time
 
 # ============================================================
-# USER CONFIGURATION
+# 1. CONFIGURATION
 # ============================================================
 
-START_YEAR = 1979
-END_YEAR = 1979
+IBTRACS_FILE = "./v04r01/IBTrACS.WP.filterd.nc"
 
-# Study area: North, West, South, East
+OUTPUT_DIR = Path("./ERA5_TC_Annual")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+DATASET = "reanalysis-era5-pressure-levels"
+
+# North, West, South, East
 AREA = [50, 100, 0, 180]
 
-# Six-hourly observations (UTC)
-TIMES = [
-    "00:00",
-    "06:00",
-    "12:00",
-    "18:00"
-]
+# Six-hourly UTC data
+TIMES = ["00:00", "06:00", "12:00", "18:00"]
 
-OUTPUT_DIR = Path("./ERA5_TC")
-PRESSURE_DIR = OUTPUT_DIR / "pressure_levels"
-LAND_DIR = OUTPUT_DIR / "land_invariants"
-
-PRESSURE_DIR.mkdir(parents=True, exist_ok=True)
-LAND_DIR.mkdir(parents=True, exist_ok=True)
-
-client = cdsapi.Client()
-
+# Select ONE group to download
+# Options: temperature, humidity, vorticity, wind, geopotential
+GROUP_TO_DOWNLOAD = "humidity"
 
 # ============================================================
-# GENERAL DOWNLOAD FUNCTION
+# 2. VARIABLE CONFIGURATION
 # ============================================================
 
-def download_file(dataset, request, filename):
+REQUEST_GROUPS = {
+    "temperature": {
+        "variable": ["temperature"],
+        "pressure_level": ["850", "500", "250"]
+    },
 
-    filename = Path(filename)
+    "humidity": {
+        "variable": ["specific_humidity"],
+        "pressure_level": ["925", "850", "500", "250"]
+    },
 
-    # Skip completed downloads
-    if filename.exists() and filename.stat().st_size > 0:
-        print(f"SKIP: {filename}")
-        return
+    "vorticity": {
+        "variable": ["vorticity"],
+        "pressure_level": ["850"]
+    },
 
-    print(f"\nDownloading: {filename}")
-
-    try:
-        client.retrieve(
-            dataset,
-            request,
-            str(filename)
-        )
-
-        if not filename.exists() or filename.stat().st_size == 0:
-            raise RuntimeError("Downloaded file is missing or empty.")
-
-        print(f"SUCCESS: {filename}")
-
-    except Exception as error:
-
-        # Remove incomplete files
-        if filename.exists():
-            filename.unlink()
-
-        print(f"FAILED: {filename}")
-        print(f"Error: {error}")
-
-        # Continue with other requests
-        return
-
-
-# ============================================================
-# DATASET 1: ERA5 PRESSURE LEVELS
-# ============================================================
-
-PRESSURE_DATASET = "reanalysis-era5-pressure-levels"
-
-# Three groups reduce unnecessary variable/level combinations.
-#
-# Group 1:
-# U and V wind at 200 and 850 hPa.
-#
-# Group 2:
-# Temperature, relative vorticity and geopotential at
-# 250, 500 and 850 hPa.
-# Note: vorticity and geopotential at 250 and 500 hPa
-# are additional fields, not required by your paper.
-#
-# Group 3:
-# Specific humidity at 250, 500, 850 and 925 hPa.
-
-PRESSURE_GROUPS = {
-
-    "winds": {
+    "wind": {
         "variable": [
             "u_component_of_wind",
             "v_component_of_wind"
@@ -103,152 +54,120 @@ PRESSURE_GROUPS = {
         "pressure_level": ["200", "850"]
     },
 
-    "temperature_vorticity_geopotential": {
-        "variable": [
-            "temperature",
-            "vorticity",
-            "geopotential"
-        ],
-        "pressure_level": ["250", "500", "850"]
-    },
-
-    "specific_humidity": {
-        "variable": [
-            "specific_humidity"
-        ],
-        "pressure_level": ["250", "500", "850", "925"]
+    "geopotential": {
+        "variable": ["geopotential"],
+        "pressure_level": ["850"]
     }
 }
 
+if GROUP_TO_DOWNLOAD not in REQUEST_GROUPS:
+    raise ValueError(
+        f"Unknown group: {GROUP_TO_DOWNLOAD}"
+    )
 
-def download_era5_pressure_levels():
-
-    print("\n======================================")
-    print("DATASET 1: ERA5 PRESSURE LEVELS")
-    print("======================================")
-
-    for year in range(START_YEAR, END_YEAR + 1):
-
-        for month in range(1, 13):
-
-            month_str = f"{month:02d}"
-
-            days = [
-                f"{day:02d}"
-                for day in range(
-                    1,
-                    calendar.monthrange(year, month)[1] + 1
-                )
-            ]
-
-            for group_name, group in PRESSURE_GROUPS.items():
-
-                filename = (
-                    PRESSURE_DIR /
-                    f"ERA5_{group_name}_{year}_{month_str}.nc"
-                )
-
-                request = {
-                    "product_type": ["reanalysis"],
-
-                    "variable": group["variable"],
-
-                    "pressure_level": group["pressure_level"],
-
-                    "year": [str(year)],
-                    "month": [month_str],
-                    "day": days,
-                    "time": TIMES,
-
-                    "area": AREA,
-
-                    "data_format": "netcdf",
-                    "download_format": "zip"
-                }
-
-                download_file(
-                    PRESSURE_DATASET,
-                    request,
-                    filename
-                )
-
-                # Short pause between submissions
-                time.sleep(2)
-
+settings = REQUEST_GROUPS[GROUP_TO_DOWNLOAD]
 
 # ============================================================
-# DATASET 2: ERA5-LAND INVARIANT VARIABLES
+# 3. EXTRACT YEARS FROM IBTRACS
 # ============================================================
 
-LAND_DATASET = "reanalysis-era5-land"
+print("Reading IBTrACS dataset...")
 
-LAND_VARIABLES = [
+ds_tc = xr.open_dataset(IBTRACS_FILE)
 
-    "high_vegetation_cover",
-    "low_vegetation_cover",
+timestamps = ds_tc["time"].values.ravel()
+dates = pd.to_datetime(timestamps, errors="coerce")
+dates = dates[~dates.isna()]
 
-    "lake_cover",
-    "lake_depth",
+# years = sorted(pd.DatetimeIndex(dates).year.unique())
+years = [1981]
 
-    "land_sea_mask",
+ds_tc.close()
 
-    "soil_type",
+print(f"Years found: {years}")
 
-    "type_of_high_vegetation",
-    "type_of_low_vegetation",
+# ============================================================
+# 4. CDS API CLIENT
+# ============================================================
 
-    "geopotential"
-]
+client = cdsapi.Client()
 
+# ============================================================
+# 5. DOWNLOAD ONE FULL YEAR PER REQUEST
+# ============================================================
 
-def download_era5_land_invariants():
+for year in years:
 
-    print("\n======================================")
-    print("DATASET 2: ERA5-LAND INVARIANTS")
-    print("======================================")
+    year = str(year)
 
-    filename = LAND_DIR / "ERA5_Land_Invariants.nc"
+    output_file = (
+        OUTPUT_DIR /
+        f"ERA5_{year}_{GROUP_TO_DOWNLOAD}.nc"
+    )
 
-    # Invariant fields do not change with time.
-    # A single reference date/time is used for the request.
+    print("\n" + "=" * 65)
+    print(f"YEAR: {year}")
+    print(f"VARIABLE GROUP: {GROUP_TO_DOWNLOAD}")
+    print("=" * 65)
+
+    # Skip existing files
+    if output_file.exists() and output_file.stat().st_size > 0:
+        print(f"Already exists: {output_file.name}")
+        continue
+
     request = {
+        "product_type": ["reanalysis"],
 
-        "variable": LAND_VARIABLES,
+        "variable": settings["variable"],
 
-        "year": ["2020"],
-        "month": ["01"],
-        "day": ["01"],
-        "time": ["00:00"],
+        "pressure_level": settings["pressure_level"],
+
+        "year": [year],
+
+        # All 12 months
+        "month": [
+            f"{month:02d}"
+            for month in range(1, 13)
+        ],
+
+        # All possible calendar days
+        "day": [
+            f"{day:02d}"
+            for day in range(1, 32)
+        ],
+
+        "time": TIMES,
 
         "area": AREA,
 
         "data_format": "netcdf",
-        "download_format": "unarchived"
+
+        "download_format": "zip"
     }
 
-    download_file(
-        LAND_DATASET,
-        request,
-        filename
-    )
+    print(f"Variables: {settings['variable']}")
+    print(f"Pressure levels: {settings['pressure_level']}")
+    print("Months: January - December")
+    print(f"Times: {TIMES}")
+    print(f"Output: {output_file}")
 
+    try:
 
-# ============================================================
-# MAIN
-# ============================================================
+        client.retrieve(
+            DATASET,
+            request,
+            str(output_file)
+        )
 
-if __name__ == "__main__":
+        print(f"Completed: {output_file.name}")
 
-    print("ERA5 TC DATA DOWNLOAD")
-    print(f"Period: {START_YEAR}-{END_YEAR}")
-    print(f"Region: {AREA}")
+    except Exception as e:
 
-    # Download atmospheric data
-    download_era5_pressure_levels()
+        print(f"ERROR downloading {output_file.name}")
+        print(e)
 
-    # Download static land-surface data
-    download_era5_land_invariants()
+        continue
 
-    print("\n======================================")
-    print("DOWNLOAD PROCESS FINISHED")
-    print("======================================")
+    time.sleep(3)
+
+print("\nAll annual download requests processed.")

@@ -12,11 +12,11 @@ input_file = (
 )
 
 output_file = (
-    "./v04r01/IBTrACS.WP.filtered.nc"
+    "./v04r01/IBTrACS.WP.19801984.nc"
 )
 
-START_DATE = "1979-01-01"
-END_DATE = "2022-12-31 23:59:59"
+START_DATE = "1980-01-01"
+END_DATE = "1984-12-31 23:59:59"
 
 MIN_WIND_MS = 17.2
 
@@ -167,6 +167,31 @@ print(
         ]
     )
 )
+
+# ==========================================
+# FILTER VARIABLES
+# ==========================================
+
+selected_vars = [
+    "time",
+    "sid",
+    "season",
+    "name",
+
+    # CMA best-track
+    "cma_lat",
+    "cma_lon",
+    "cma_wind",
+    "cma_pres",
+    "cma_cat",
+
+    # Landfall information
+    "dist2land",
+    "landfall",
+]
+
+filtered = filtered[selected_vars]
+
 
 # ==========================================
 # SAVE
