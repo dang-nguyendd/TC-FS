@@ -21,7 +21,7 @@ if __name__ == "__main__":
     parser.add_argument(
         '--input_file',
         type=str,
-        default="../../v04r01/IBTrACS.WP.indiv.19801984.nc"
+        default="../../v04r01/IBTrACS.WP.3h.indiv.19801984.nc"
     )
 
     parser.add_argument(

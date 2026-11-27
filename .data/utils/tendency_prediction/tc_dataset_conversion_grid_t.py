@@ -12,11 +12,11 @@ if __name__ == "__main__":
     # ============================================================
 
     INPUT_FILE = (
-        "../../v04r01/IBTrACS.WP.indiv.19801984.nc"
+        "../../v04r01/IBTrACS.WP.3h.indiv.19801984.nc"
     )
 
     OUTPUT_FILE = (
-        "../../v04r01/IBTrACS.WP.annual.1d_grid.19801984.nc"
+        "../../v04r01/IBTrACS.WP.3h.annual.1d_grid.19801984.nc"
     )
 
     # Study domain: [North, West, South, East]

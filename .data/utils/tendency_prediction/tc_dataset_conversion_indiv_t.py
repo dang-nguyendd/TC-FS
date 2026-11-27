@@ -12,7 +12,7 @@ if __name__ == "__main__":
     )
 
     output_file = (
-        "../../v04r01/IBTrACS.WP.indiv.19801984.nc"
+        "../../v04r01/IBTrACS.WP.3h.indiv.19801984.nc"
     )
 
     START_DATE = "1980-01-01"
@@ -119,27 +119,27 @@ if __name__ == "__main__":
     # FILTER DATE AND 6-HOURLY TIMESTAMPS
     # ==========================================
 
-    # Use the actual datetime coordinate
-    tc_time = filtered["time"]
+    # # Use the actual datetime coordinate
+    # tc_time = filtered["time"]
 
-    # Select exact UTC hours: 00, 06, 12, 18
-    hour_mask = tc_time.dt.hour.isin([0, 6, 12, 18])
+    # # Select exact UTC hours: 00, 06, 12, 18
+    # hour_mask = tc_time.dt.hour.isin([0, 6, 12, 18])
 
-    # Combine conditions
-    valid_mask = hour_mask
+    # # Combine conditions
+    # valid_mask = hour_mask
 
-    # Select only time columns containing valid observations
-    keep_times = valid_mask.any(dim="storm")
+    # # Select only time columns containing valid observations
+    # keep_times = valid_mask.any(dim="storm")
 
-    time_indices = np.where(keep_times.values)[0]
+    # time_indices = np.where(keep_times.values)[0]
 
-    filtered = filtered.isel(date_time=time_indices)
+    # filtered = filtered.isel(date_time=time_indices)
 
-    # Apply the observation-level mask
-    valid_mask = valid_mask.isel(date_time=time_indices)
+    # # Apply the observation-level mask
+    # valid_mask = valid_mask.isel(date_time=time_indices)
 
-    # Mask invalid storm/time combinations
-    filtered = filtered.where(valid_mask)
+    # # Mask invalid storm/time combinations
+    # filtered = filtered.where(valid_mask)
 
     # ==========================================
     # VERIFY BEFORE SAVING

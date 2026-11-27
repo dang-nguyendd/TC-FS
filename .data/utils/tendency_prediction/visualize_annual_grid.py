@@ -22,7 +22,7 @@ if __name__ == "__main__":
     parser.add_argument(
         '--input_file',
         type=str,
-        default="../../v04r01/IBTrACS.WP.annual.1d_grid.19801984.nc"
+        default="../../v04r01/IBTrACS.WP.3h.annual.1d_grid.19801984.nc"
     )
 
     parser.add_argument(
@@ -55,7 +55,7 @@ if __name__ == "__main__":
     parser.add_argument(
         '--mode',
         type=str,
-        default='individual',
+        default='mean',
         choices=['mean', 'individual'],
         help=(
             'mean: one map averaged across selected years; '
