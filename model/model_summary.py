@@ -1,4 +1,4 @@
-from xlstm_model import PhysicsInformedxLSTM
+from model.xlstm_model_f import PhysicsInformedxLSTM
 import torch
 
 
